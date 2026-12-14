@@ -186,16 +186,12 @@ def remove_segment_outliers(data: pd.DataFrame) -> pd.DataFrame:
     )
 
     common_group = data.groupby("brand_model")["brand_model"].transform("size") >= 20
-    q05 = data.groupby("brand_model")["prix"].transform(lambda values: values.quantile(0.05))
-    q95 = data.groupby("brand_model")["prix"].transform(lambda values: values.quantile(0.95))
-    segment_ok = (~common_group) | data["prix"].between(q05, q95)
-
     luxury_ok = data["is_luxury_vehicle"].eq(1) | data["prix"].le(1_200_000)
     very_low_ok = ~((data["prix"] < 25_000) & (data["annee"] >= 2010))
     suspicious_zero_km_ok = ~((data["kilometrage"] == 0) & (data["annee"] < CURRENT_YEAR - 1))
     km_rate_ok = data["km_per_year"].between(0, 120_000)
 
-    return data[segment_ok & luxury_ok & very_low_ok & suspicious_zero_km_ok & km_rate_ok]
+    return data[luxury_ok & very_low_ok & suspicious_zero_km_ok & km_rate_ok]
 
 
 def clean_dataset(df: pd.DataFrame) -> pd.DataFrame:
@@ -264,7 +260,10 @@ def clean_dataset(df: pd.DataFrame) -> pd.DataFrame:
     for column, needles in EQUIPMENT_PATTERNS.items():
         data[column] = combined_text.map(lambda value, terms=needles: has_equipment(value, terms))
 
-    data = data.drop_duplicates(subset=["url"], keep="last")
+    if "list_id" in data:
+        data = data.drop_duplicates("list_id", keep="last")
+    elif "url" in df:
+        data = data.drop_duplicates("url", keep="last")
     data = data.dropna(subset=["prix", "annee", "kilometrage"])
     data = data[
         (data["prix"].between(12_000, 5_000_000))
@@ -272,15 +271,4 @@ def clean_dataset(df: pd.DataFrame) -> pd.DataFrame:
         & (data["kilometrage"].between(0, 900_000))
     ]
     data = remove_segment_outliers(data)
-    data = add_market_reference_features(data)
-
-    fill_values = {
-        "puissance_fiscale_num": data["puissance_fiscale_num"].median(),
-        "nombre_portes_num": data["nombre_portes_num"].median(),
-        "km_per_year": data["km_per_year"].median(),
-        "brand_model_median_price": data["prix"].median(),
-        "brand_model_year_median_price": data["prix"].median(),
-        "city_brand_median_price": data["prix"].median(),
-    }
-    data = data.fillna(fill_values)
-    return data.reset_index(drop=True)
+    return data.drop(columns=["telephone", "vendeur", "description"], errors="ignore").reset_index(drop=True)

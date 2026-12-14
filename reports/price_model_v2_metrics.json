@@ -1,0 +1,156 @@
+{
+  "best_model": "lightgbm_small",
+  "features": [
+    "marque",
+    "modele",
+    "brand_model",
+    "trim_level",
+    "annee",
+    "kilometrage",
+    "carburant",
+    "boite_vitesses",
+    "puissance_fiscale_num",
+    "etat",
+    "ville",
+    "premiere_main",
+    "nombre_portes_num",
+    "equipment_score",
+    "premium_brand",
+    "luxury_score",
+    "is_luxury_vehicle",
+    "is_imported",
+    "is_dedouanee",
+    "is_ww_maroc",
+    "brand_model_median_price",
+    "brand_model_year_median_price",
+    "city_brand_median_price",
+    "car_age",
+    "km_per_year",
+    "type_vendeur",
+    "equip_abs",
+    "equip_airbags",
+    "equip_climatisation",
+    "equip_gps",
+    "equip_toit_ouvrant",
+    "equip_cuir",
+    "equip_radar_recul",
+    "equip_camera_recul",
+    "equip_jantes",
+    "equip_bluetooth"
+  ],
+  "target": "prix",
+  "prediction_interval_residual_quantiles": {
+    "q10": -0.19449543963488014,
+    "q90": 0.17745027337465635
+  },
+  "candidates": {
+    "lightgbm_log": {
+      "rows": 18366.0,
+      "train_rows": 15125.0,
+      "test_rows": 3241.0,
+      "mae": 34557.870541118784,
+      "rmse": 139940.37366435197,
+      "r2": 0.49156016012238535,
+      "segments": {
+        "under_100k": {
+          "rows": 752.0,
+          "mae": 15811.530044127489,
+          "rmse": 30514.551430932042,
+          "r2": -1.0259975027186394
+        },
+        "100k_250k": {
+          "rows": 1739.0,
+          "mae": 15449.403307324694,
+          "rmse": 23402.303746263366,
+          "r2": 0.6387387809104281
+        },
+        "250k_500k": {
+          "rows": 621.0,
+          "mae": 43465.05551440333,
+          "rmse": 66074.86668439119,
+          "r2": -0.03546039091343345
+        },
+        "luxury_500k_plus": {
+          "rows": 129.0,
+          "mae": 358554.077555814,
+          "rmse": 676892.5541964549,
+          "r2": -0.48789607696684856
+        }
+      }
+    },
+    "lightgbm_small": {
+      "rows": 18366.0,
+      "train_rows": 15125.0,
+      "test_rows": 3241.0,
+      "mae": 34010.63671607099,
+      "rmse": 139541.45591061175,
+      "r2": 0.49445477278338335,
+      "segments": {
+        "under_100k": {
+          "rows": 752.0,
+          "mae": 14909.545956697144,
+          "rmse": 29128.94676066337,
+          "r2": -0.8461819006197717
+        },
+        "100k_250k": {
+          "rows": 1739.0,
+          "mae": 15604.691706731208,
+          "rmse": 23496.25198162089,
+          "r2": 0.6358324021239357
+        },
+        "250k_500k": {
+          "rows": 621.0,
+          "mae": 41574.01184254872,
+          "rmse": 62682.76419457327,
+          "r2": 0.06812603348572177
+        },
+        "luxury_500k_plus": {
+          "rows": 129.0,
+          "mae": 357073.448101717,
+          "rmse": 676688.5152703351,
+          "r2": -0.4869992050489991
+        }
+      }
+    }
+  },
+  "best_metrics": {
+    "mae": 36946.96320520895,
+    "rmse": 108918.4661555933,
+    "r2": 0.7495206738693396,
+    "rows": 21607,
+    "train_rows": 15125,
+    "validation_rows": 3241,
+    "test_rows": 3241,
+    "segments": {
+      "under_100k": {
+        "rows": 371.0,
+        "mae": 16648.13324702082,
+        "rmse": 28486.612458228392,
+        "r2": -1.0262630502636991
+      },
+      "100k_250k": {
+        "rows": 1798.0,
+        "mae": 16975.832235422462,
+        "rmse": 47671.87085050286,
+        "r2": -0.3352962053622861
+      },
+      "250k_500k": {
+        "rows": 871.0,
+        "mae": 43283.90900900469,
+        "rmse": 60639.151875290096,
+        "r2": 0.14345986335101046
+      },
+      "luxury_500k_plus": {
+        "rows": 201.0,
+        "mae": 225601.09058360616,
+        "rmse": 391824.19548130163,
+        "r2": 0.3690851543539413
+      }
+    },
+    "median_ape": 0.08279443094082928,
+    "within_10": 0.5689601974699167,
+    "coverage": 0.7966676951558161
+  },
+  "validation_start": "2026-05-16 10:57:02.400000+00:00",
+  "test_start": "2026-05-22 22:16:12.900000+00:00"
+}

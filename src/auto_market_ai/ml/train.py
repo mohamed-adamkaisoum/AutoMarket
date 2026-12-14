@@ -12,11 +12,12 @@ from sklearn.compose import ColumnTransformer, TransformedTargetRegressor
 from sklearn.ensemble import ExtraTreesRegressor, RandomForestRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import KFold
+from auto_market_ai.ml.predict import apply_market_reference
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-from auto_market_ai.config import CLEAN_DATA_PATH, METRICS_PATH, MODEL_PATH
+from auto_market_ai.config import CLEAN_DATA_PATH, REPORTS_DIR, MODELS_DIR
 from auto_market_ai.data.schema import ML_FEATURES, TARGET
 
 
@@ -100,7 +101,7 @@ def build_candidates() -> dict[str, Any]:
                 min_samples_leaf=2,
                 max_features="sqrt",
                 random_state=42,
-                n_jobs=-1,
+                n_jobs=4,
             )
         ),
         "extra_trees_log": sklearn_log_pipeline(
@@ -109,7 +110,7 @@ def build_candidates() -> dict[str, Any]:
                 min_samples_leaf=2,
                 max_features="sqrt",
                 random_state=42,
-                n_jobs=-1,
+                n_jobs=4,
             )
         ),
     }
@@ -126,7 +127,7 @@ def build_candidates() -> dict[str, Any]:
                 colsample_bytree=0.85,
                 objective="reg:squarederror",
                 random_state=42,
-                n_jobs=-1,
+                n_jobs=4,
             )
         )
     except Exception:
@@ -143,7 +144,7 @@ def build_candidates() -> dict[str, Any]:
                 subsample=0.85,
                 colsample_bytree=0.85,
                 random_state=42,
-                n_jobs=-1,
+                n_jobs=4,
                 verbose=-1,
             )
         )
@@ -214,6 +215,8 @@ def evaluate_candidate(name: str, model: Any, X_train, X_test, y_train, y_test) 
 
 def build_market_reference(data: pd.DataFrame) -> dict[str, Any]:
     return {
+        "model_support": data.groupby("brand_model").size().to_dict(),
+        "normalized_price": (data.prix * np.exp(.085 * data.car_age)).groupby(data.brand_model).median().to_dict(),
         "global_median": float(data[TARGET].median()),
         "brand_model_median_price": {
             str(key): float(value)
@@ -234,26 +237,42 @@ def build_market_reference(data: pd.DataFrame) -> dict[str, Any]:
 
 def train_price_model(
     dataset_path: Path = CLEAN_DATA_PATH,
-    model_path: Path = MODEL_PATH,
-    metrics_path: Path = METRICS_PATH,
+    model_path: Path = MODELS_DIR / "price_model_v2.joblib",
+    metrics_path: Path = REPORTS_DIR / "price_model_v2_metrics.json",
 ) -> dict[str, Any]:
     data = pd.read_csv(dataset_path)
     data = data.dropna(subset=[TARGET])
     if len(data) < 100:
         raise ValueError("Pas assez de donnees propres pour entrainer un modele fiable.")
 
-    X = data[ML_FEATURES].copy()
-    y = data[TARGET].copy()
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42, stratify=data["price_segment"]
-    )
-
-    results = [
-        evaluate_candidate(name, model, X_train, X_test, y_train, y_test)
-        for name, model in build_candidates().items()
-    ]
+    data["date"] = pd.to_datetime(data.date_publication, utc=True, errors="coerce")
+    data = data.dropna(subset=["date"]).sort_values("date").reset_index(drop=True)
+    start, end = data.date.quantile([.7, .85])
+    train = data[data.date < start]
+    valid = data[(data.date >= start) & (data.date < end)]
+    test = data[data.date >= end]
+    reference = {"market_reference": build_market_reference(train)}
+    X = pd.concat([
+        apply_market_reference(train.iloc[b].copy(), {"market_reference": build_market_reference(train.iloc[a])})
+        for a, b in KFold(5, shuffle=True, random_state=42).split(train)
+    ]).sort_index()[ML_FEATURES]
+    def features(frame):
+        return apply_market_reference(frame.copy(), reference)[ML_FEATURES]
+    from lightgbm import LGBMRegressor
+    candidates = {"lightgbm_log": build_candidates()["lightgbm_log"],
+                  "lightgbm_small": sklearn_log_pipeline(LGBMRegressor(
+                      n_estimators=480, learning_rate=.05, random_state=42, n_jobs=4, verbosity=-1))}
+    results = [evaluate_candidate(name, model, X, features(valid), train.prix, valid.prix)
+               for name, model in candidates.items()]
     best = min(results, key=lambda result: result.metrics["mae"])
-    residuals = y_test.to_numpy() - best.predictions
+    residuals = valid.prix.to_numpy() / best.predictions - 1
+    q10, q90 = np.quantile(residuals, [.1, .9])
+    pred = best.model.predict(features(test))
+    err = abs(pred / test.prix - 1)
+    final = dict(regression_metrics(test.prix, pred), rows=len(data), train_rows=len(train),
+                 validation_rows=len(valid), test_rows=len(test), segments=segment_metrics(test.prix, pred),
+                 median_ape=float(err.median()), within_10=float((err <= .1).mean()),
+                 coverage=float(test.prix.between(pred*(1+q10), pred*(1+q90)).mean()))
 
     all_metrics = {
         "best_model": best.name,
@@ -264,7 +283,7 @@ def train_price_model(
             "q90": float(np.quantile(residuals, 0.90)),
         },
         "candidates": {result.name: result.metrics for result in results},
-        "best_metrics": best.metrics,
+        "best_metrics": final, "validation_start": str(start), "test_start": str(end),
     }
 
     artifact = {
@@ -273,7 +292,7 @@ def train_price_model(
         "features": ML_FEATURES,
         "categorical_features": CATEGORICAL_FEATURES,
         "numeric_features": NUMERIC_FEATURES,
-        "market_reference": build_market_reference(data),
+        "market_reference": reference["market_reference"],
         "residual_q10": all_metrics["prediction_interval_residual_quantiles"]["q10"],
         "residual_q90": all_metrics["prediction_interval_residual_quantiles"]["q90"],
         "metrics": all_metrics,
