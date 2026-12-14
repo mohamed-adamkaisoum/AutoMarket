@@ -1,7 +1,6 @@
 """Run with PYTHONPATH=src. Test data is used only after model selection."""
 import json
 import os
-from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd

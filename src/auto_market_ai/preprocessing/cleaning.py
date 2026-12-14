@@ -185,7 +185,6 @@ def remove_segment_outliers(data: pd.DataFrame) -> pd.DataFrame:
         include_lowest=True,
     )
 
-    common_group = data.groupby("brand_model")["brand_model"].transform("size") >= 20
     luxury_ok = data["is_luxury_vehicle"].eq(1) | data["prix"].le(1_200_000)
     very_low_ok = ~((data["prix"] < 25_000) & (data["annee"] >= 2010))
     suspicious_zero_km_ok = ~((data["kilometrage"] == 0) & (data["annee"] < CURRENT_YEAR - 1))

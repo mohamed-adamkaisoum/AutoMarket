@@ -3,7 +3,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 from fastapi import HTTPException
 from auto_market_ai.api.main import app
-from auto_market_ai.avito_link import canonical, fetch_listing
+from auto_market_ai.avito_link import canonical
 from auto_market_ai.profiles import benchmarks
 
 client=TestClient(app)
