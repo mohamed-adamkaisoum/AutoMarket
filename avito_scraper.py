@@ -55,6 +55,7 @@ PARAM_ALIASES = {
     "Modèle": "modele",
     "Année-Modèle": "annee",
     "Kilométrage": "kilometrage",
+    "Type de motorisation": "carburant",
     "Type de carburant": "carburant",
     "Boite de vitesses": "boite_vitesses",
     "Puissance fiscale": "puissance_fiscale",
@@ -178,26 +179,21 @@ def normalize_price(price: Any) -> tuple[str, str]:
     return clean_text(value), clean_text(currency or "DH")
 
 
+def is_photo(value):
+    return isinstance(value, str) and bool(re.fullmatch(
+        r"https://content[.]avito[.]ma/classifieds/images/[0-9]+(?:[?]t=[a-zA-Z0-9_]+)?", value
+    ))
+
+
 def extract_image_url(data: Any) -> str:
-    if isinstance(data, dict):
-        for key in ("url", "href", "src", "large", "medium", "small"):
-            value = data.get(key)
-            if isinstance(value, str) and value.startswith("http"):
-                return clean_text(value)
-        for key in ("images", "pictures", "photos", "media"):
-            value = data.get(key)
-            image_url = extract_image_url(value)
-            if image_url:
-                return image_url
-        for value in data.values():
-            image_url = extract_image_url(value)
-            if image_url:
-                return image_url
-    elif isinstance(data, list):
-        for item in data:
-            image_url = extract_image_url(item)
-            if image_url:
-                return image_url
+    if not isinstance(data, dict):
+        return ""
+    for item in [data.get("defaultImage"), *(data.get("images") or [])]:
+        if isinstance(item, dict):
+            paths = item.get("paths") or {}
+            item = paths.get("standard") or paths.get("fullHd")
+        if is_photo(item):
+            return item
     return ""
 
 
@@ -309,16 +305,7 @@ def extract_detail_ad(page_html: str) -> dict[str, Any]:
     raise AvitoScraperError("Impossible de trouver les détails de l'annonce.")
 
 
-def scrape(
-    pages: int,
-    output: Path,
-    delay_min: float,
-    delay_max: float,
-    details: bool,
-    limit: int | None,
-    resume: bool,
-    checkpoint_every: int,
-) -> list[dict[str, str]]:
+def create_session():
     session = requests.Session()
     session.headers.update(
         {
@@ -331,6 +318,20 @@ def scrape(
         }
     )
 
+    return session
+
+
+def scrape(
+    pages: int,
+    output: Path,
+    delay_min: float,
+    delay_max: float,
+    details: bool,
+    limit: int | None,
+    resume: bool,
+    checkpoint_every: int,
+) -> list[dict[str, str]]:
+    session = create_session()
     rows, seen_urls = load_existing_rows(output) if resume else ([], set())
     if rows:
         print(f"[resume] {len(rows)} annonces deja presentes dans {output}")
