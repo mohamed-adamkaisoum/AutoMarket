@@ -1,27 +1,9 @@
 from __future__ import annotations
 
 import pandas as pd
-from sklearn.compose import ColumnTransformer
-from sklearn.metrics.pairwise import cosine_similarity
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
-
+from auto_market_ai.profiles import benchmarks, personalize
 from auto_market_ai.catalog import load_catalog, to_listing_card
 from auto_market_ai.preprocessing.cleaning import FUEL_MAP, TRANSMISSION_MAP, normalize_category
-
-
-RECOMMENDER_FEATURES = [
-    "prix",
-    "annee",
-    "kilometrage",
-    "equipment_score",
-    "premium_brand",
-    "marque",
-    "modele",
-    "carburant",
-    "boite_vitesses",
-    "ville",
-]
 
 
 def _normalize_preference(key: str, value: object) -> str:
@@ -37,14 +19,17 @@ def _normalize_preference(key: str, value: object) -> str:
 
 def apply_filters(data: pd.DataFrame, preferences: dict) -> pd.DataFrame:
     filtered = data.copy()
+    if preferences.get("recent"):
+        dates = pd.to_datetime(filtered.date_publication, utc=True, errors="coerce")
+        filtered = filtered[dates >= pd.Timestamp.now(tz="UTC") - pd.Timedelta(days=7)]
     budget = preferences.get("budget")
-    if budget:
-        filtered = filtered[filtered["prix"] <= float(budget) * 1.15]
+    if budget is not None:
+        filtered = filtered[filtered["prix"] <= float(budget)]
 
     if preferences.get("annee_min"):
         filtered = filtered[filtered["annee"] >= int(preferences["annee_min"])]
 
-    if preferences.get("kilometrage_max"):
+    if preferences.get("kilometrage_max") is not None:
         filtered = filtered[filtered["kilometrage"] <= int(preferences["kilometrage_max"])]
 
     for key in ("marque", "modele", "carburant", "boite_vitesses", "ville"):
@@ -71,44 +56,26 @@ def recommend_cars(
     if filtered.empty:
         return []
 
-    if preferences.get("marque"):
-        preferred = _normalize_preference("marque", preferences["marque"])
-        filtered["_brand_boost"] = (filtered["marque"].astype(str).str.lower() == preferred).astype(float)
-    else:
-        filtered["_brand_boost"] = 0.0
-
-    budget = preferences.get("budget")
-    query = {
-        feature: preferences.get(
-            feature,
-            filtered[feature].median() if filtered[feature].dtype != "object" else "unknown",
-        )
-        for feature in RECOMMENDER_FEATURES
-    }
-    if budget and not preferences.get("prix"):
-        query["prix"] = float(budget) * 0.92
-
-    for key in ("marque", "modele", "carburant", "boite_vitesses", "ville"):
-        if preferences.get(key):
-            query[key] = _normalize_preference(key, preferences[key])
-
-    sample = pd.concat([pd.DataFrame([query]), filtered[RECOMMENDER_FEATURES]], ignore_index=True)
-    categorical = ["marque", "modele", "carburant", "boite_vitesses", "ville"]
-    numeric = [feature for feature in RECOMMENDER_FEATURES if feature not in categorical]
-    transformer = ColumnTransformer(
-        [
-            ("cat", OneHotEncoder(handle_unknown="ignore"), categorical),
-            ("num", StandardScaler(), numeric),
-        ]
-    )
-    pipeline = Pipeline([("features", transformer)])
-    matrix = pipeline.fit_transform(sample)
-    scores = cosine_similarity(matrix[0:1], matrix[1:]).ravel()
-
     ranked = filtered.copy()
-    ranked["similarity_score"] = scores + ranked["_brand_boost"] * 0.1
+    gap = 1 - ranked.prix / ranked.estimate
+    value = (.5 + gap * 2).clip(0, 1).where(gap.abs() <= .4, 0)
+    support = (ranked.comparables / 10).clip(0, 1)
+    value = .5 + (value - .5) * support
+    age = ranked.annee.rank(pct=True)
+    usage = ranked.kilometrage.rank(ascending=False, pct=True)
+    weights = {"recent": (.2, .65, .15), "km": (.2, .15, .65),
+               "value": (.6, .2, .2)}
+    a, b, c = weights.get(preferences.get("priority"), weights["value"])
+    ranked["similarity_score"] = a * value + b * age + c * usage
+    personalize(ranked, preferences.get("profile","all"), age, usage)
+    ranked["reason"] = "Prix proche de la référence"
+    ranked.loc[gap > .08, "reason"] = "Sous la référence"
+    ranked.loc[gap < -.08, "reason"] = "Au-dessus de la référence"
+    ranked.loc[ranked.comparables < 3, "reason"] = "Peu de comparables"
+    ranked.loc[gap.abs() > .4, "reason"] = "Écart inhabituel à vérifier"
     ranked = ranked.sort_values(["similarity_score", "prix"], ascending=[False, True]).head(top_n)
-    records = ranked.drop(columns=["_brand_boost"], errors="ignore").to_dict(orient="records")
-    if slim:
-        return [to_listing_card(record) for record in records]
-    return records
+    records = ranked.to_dict(orient="records")
+    if not slim:
+        return records
+    return [dict(to_listing_card(row), benchmarks=benchmarks(row),
+                 profile_reason=row.get("profile_reason","")) for row in records]
