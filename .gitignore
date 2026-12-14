@@ -1,34 +1,43 @@
-# Byte-compiled / optimized / DLL files
+# Python
 __pycache__/
 *.py[cod]
-*$py.class
+.venv/
+.ruff_cache/
+.pytest_cache/
 
-# Data files (scraped datasets, logs, temporary files)
-data/*.log
-data/*.lnk
-data/scrape_30000.log
-data/scrape_30000_resume.log
+# Local datasets, PostgreSQL and trained models
+/data/
+/.pg*/
+/.pg-*
+/models/archive/
+/models/*.joblib
+/reports/*.log
 
-# Trained models
-models/archive/
+# Training checkpoints (trials are included in the final metrics)
+/reports/v3*_trials.json
 
-# Reports and temporary files
-# Note: model metrics are tracked in repository for reproducibility
+# Retired V1 reports kept locally
+/reports/archive/
+/reports/final_report.md
+/reports/model_improvement_summary.md
+/reports/price_model_metrics.json
 
-# Frontend dependencies and builds
-frontend/node_modules/
-frontend/dist/
-frontend/.svelte-kit/
-frontend/.next/
-frontend/out/
+# Local portfolio exports (README images stay tracked)
+/AutoMarket-Portfolio.zip
+/portfolio/AutoMarket.html
+/portfolio/AutoMarket.pdf
+/portfolio/Portfolio.md
+/portfolio/couverture.png
 
-# Environments and secrets
+# Frontend
+/frontend/node_modules/
+/frontend/dist/
+
+# Environment and editor files
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 *.env
-
-# IDEs and editors
 .vscode/
 .idea/
 *.suo
@@ -36,9 +45,3 @@ frontend/out/
 *.njsproj
 *.sln
 *.sw?
-
-data/
-.pg*/
-models/*.joblib
-reports/*.log
-.pg-*

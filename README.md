@@ -111,7 +111,7 @@ XGBoost généraliste est actif. Sur les marques premium, le spécialiste attein
 
 Le contrôle de décembre porte sur 314 fiches du 6 au 14 décembre 2026 avec prix et photo, sans identifiant commun avec les archives. Gain moyen de 3 778 DH avec intervalle bootstrap apparié à 95 % de 281 à 7 645 DH. Les véhicules premium restent délicats (89 annonces, 49,4 % à ±10 % contre 52,8 % en V2). La fourchette V3 couvre 79,3 % des prix récents. Les niveaux de confiance sont indicatifs. En décembre, les taux observés à ±10 % sont de 51,5 %, 60 % et 75,3 % pour les niveaux faible, modéré et élevé. Une saisie manuelle incomplète peut dégrader la précision. Ces résultats concernent les prix affichés et non les transactions.
 
-Voir [les essais](reports/v3_trials.json), [la validation historique](reports/price_model_v3_metrics.json) et [le contrôle récent](reports/v3_recent.json). Le modèle V2 reste disponible avec la variable AUTO_MARKET_VERSION=v2 avant démarrage.
+Voir [les essais et la validation historique](reports/price_model_v3_metrics.json), [la première expérience V3](reports/price_model_v3_initial_metrics.json) et [le contrôle récent](reports/v3_recent.json). Le modèle V2 reste disponible avec la variable AUTO_MARKET_VERSION=v2 avant démarrage.
 
 </details>
 
