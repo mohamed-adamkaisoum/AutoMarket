@@ -1,6 +1,77 @@
-# Auto Market AI · Maroc
+# AutoMarket · Data Engineering automobile au Maroc
 
-Estimation de prix affichés et comparaison de voitures d’occasion à partir d’annonces Avito Maroc. Démo locale en français, avec React, TypeScript, FastAPI, PostgreSQL et XGBoost.
+**Python · PostgreSQL · JSONL · FastAPI · React · XGBoost**
+
+Comment retirer une annonce de la recherche sans perdre ses variations de prix ? AutoMarket sépare les observations collectées sur Avito Maroc du catalogue présenté aux acheteurs. Le pipeline alimente un tableau de bord du marché et une API de comparaison de véhicules.
+
+[Architecture](#architecture) · [Qualité des données](#qualité-des-données) · [Aperçu](#aperçu) · [Évaluation](#évaluation-v3) · [Installation](#reproduction-locale)
+
+| Archives préparées | Catalogue de démonstration | Fraîcheur maximale | Validation récente |
+| --- | --- | --- | --- |
+| 21 607 annonces | 678 fiches · 40 marques | 48 heures | 314 annonces |
+
+*Instantané du 14 décembre 2026. Les volumes du catalogue évoluent à chaque collecte.*
+
+## Architecture
+
+![De la collecte quotidienne sur Avito à FastAPI, avec les trois tables de suivi PostgreSQL](portfolio/architecture.png)
+
+| Étape | Traitement | Code |
+| --- | --- | --- |
+| Collecte | Découvrir les liens, revisiter les fiches suivies et reprendre un lot interrompu | [Collecteur](avito_scraper.py) · [Orchestration](inventory_job.py) |
+| Contrôle | Vérifier la fiche et la photo, puis consigner les observations horodatées en JSONL | [Actualisation](refresh_catalog.py) |
+| Publication | Reconstruire le catalogue et l’historique des prix à partir du journal | [Publication](publish_catalog.py) |
+| Diffusion | Servir les indicateurs, la recherche et les estimations | [API](src/auto_market_ai/demo.py) · [Interface](frontend/src/) |
+| Modélisation | Préparer les archives et comparer les modèles sur des périodes distinctes | [Préparation](scripts/prepare_data.py) · [Entraînement](scripts/train_v3.py) |
+
+### Modèle PostgreSQL et reprise
+
+Une annonce peut avoir plusieurs contrôles, plusieurs prix successifs et au maximum une ligne dans le catalogue courant. Le champ `list_id` relie ces trois représentations.
+
+| Table | Clé primaire | Écriture lors de la publication |
+| --- | --- | --- |
+| `car_checks` | `(list_id, checked_at)` | Insérer les relevés et ignorer les clés déjà présentes lors d’une reprise. |
+| `car_prices` | `list_id` | Insérer ou remplacer l’historique JSONB de chaque annonce. |
+| `verified_cars` | `list_id` | Remplacer le catalogue dans la même transaction PostgreSQL que les deux autres écritures. |
+
+<details>
+<summary>Exemple SQL · Suivre les contrôles des dernières 24 heures</summary>
+
+Un écart entre le nombre de contrôles et le nombre d’annonces indique que des fiches ont été vérifiées plusieurs fois avec le même statut.
+
+```sql
+SELECT status,
+       COUNT(*) AS controles,
+       COUNT(DISTINCT list_id) AS annonces,
+       MAX(checked_at) AS dernier_controle
+FROM car_checks
+WHERE checked_at >= CURRENT_TIMESTAMP - INTERVAL '24 hours'
+GROUP BY status
+ORDER BY controles DESC;
+```
+
+</details>
+
+## Qualité des données
+
+| Situation | Décision |
+| --- | --- |
+| Identifiant confirmé, photo accessible, marque, modèle, année, kilométrage et prix exploitables | Fiche admissible au catalogue |
+| Redirection vers le catalogue général ou réponse HTTP 404/410 | Retrait détecté, historique conservé |
+| Statut indéterminé ou contrôle de plus de 48 h | Exclusion de la recherche |
+| Réponse HTTP 403/429 | Suspension de la collecte |
+
+Une page accessible ne garantit pas que la voiture est encore à vendre. Le prix suivi est celui affiché lors du relevé.
+
+## Aperçu
+
+| [Accueil](portfolio/captures/01-accueil.png) | [Indicateurs du catalogue](portfolio/captures/02-marche.png) |
+| --- | --- |
+| ![Accueil et chiffres du catalogue](portfolio/captures/01-accueil.png) | ![Prix médian, kilométrage et répartition par segment](portfolio/captures/02-marche.png) |
+| [Volumes et prix par marque](portfolio/captures/05-marques.png) | [Estimation depuis une annonce](portfolio/captures/04-estimation.png) |
+| ![Dix marques les plus représentées](portfolio/captures/05-marques.png) | ![Dacia Logan 2019 et facteurs expliquant son estimation](portfolio/captures/04-estimation.png) |
+
+**Exemple d’utilisation.** Pour une Dacia Logan de 2019 affichée à 103 000 DH, le modèle estime 112 164 DH. L’interface présente la fourchette et les facteurs qui influencent la prédiction. L’écart de 8,2 % fournit un point de comparaison avant inspection du véhicule.
 
 ## Essayer la démo
 
@@ -11,6 +82,13 @@ Sur le poste configuré, lancer `./demo.ps1` depuis PowerShell si le serveur est
 3. Ouvrir le marché pour comparer les marques par volume ou prix médian.
 
 ## Évaluation V3
+
+Sur [314 annonces de décembre](reports/v3_recent.json) sans identifiant commun avec les archives, l’erreur absolue moyenne passe de **31 154 à 27 376 DH** (−12,1 %). Sur les véhicules premium, la part des estimations à ±10 % du prix affiché recule de 52,8 % à 49,4 %.
+
+![Comparaison de décembre en haut et test chronologique de mai sur 3 241 annonces en dessous](portfolio/captures/03-validation.png)
+
+<details>
+<summary>Protocole chronologique, sélection des modèles et calibration</summary>
 
 Sur 21 607 annonces historiques, les 15 125 premières servent à l’entraînement initial. Les 2 160 suivantes servent à choisir les hyperparamètres et le modèle par MAE en DH. Après sélection, réentraînement sur ces 17 285 lignes, calibration sur les 1 081 suivantes puis mesure sur les 3 241 dernières. Le test de mai a guidé une révision après la première expérience. Les annonces de décembre constituent le contrôle indépendant.
 
@@ -35,13 +113,15 @@ Le contrôle de décembre porte sur 314 fiches du 6 au 14 décembre 2026 avec pr
 
 Voir [les essais](reports/v3_trials.json), [la validation historique](reports/price_model_v3_metrics.json) et [le contrôle récent](reports/v3_recent.json). Le modèle V2 reste disponible avec la variable AUTO_MARKET_VERSION=v2 avant démarrage.
 
+</details>
+
 ## Classement
 
 Le budget et les filtres sont stricts. La priorité prix pondère l’écart à l’estimation à 60 %, l’année à 20 % et le kilométrage à 20 %. Les autres modes donnent 65 % au critère choisi. Le signal de prix est atténué sous dix comparables du même modèle et millésime. Ce score heuristique dépend de la sélection. Il ne mesure pas une probabilité de faire une bonne affaire. Le nombre de comparables indique les autres annonces du même modèle et millésime dans les archives.
 
 ## Reproduction locale
 
-Python 3.11 et Node 22. Les données et modèles sont locaux et exclus de Git. Conserver les exports bruts privés car ils contiennent des coordonnées.
+> **Prérequis** — Python 3.11, Node.js 22 et un export historique compatible dans `data/avito_voitures_30000.csv`. Les données et les modèles entraînés restent locaux. Un clone seul ne suffit pas à lancer la démo complète. Conserver les exports bruts privés car ils contiennent des coordonnées.
 
 ```powershell
 $env:PYTHONPATH="src"
@@ -60,7 +140,10 @@ Set-Location ..
 python -m uvicorn auto_market_ai.demo:app --port 8765
 ```
 
-## Catalogue de 10 000 annonces
+## Exploitation du pipeline
+
+<details>
+<summary>Collecte par lots avec un objectif de 10 000 annonces</summary>
 
 Sur le poste Windows configuré, Codex lance `./start_inventory.ps1` à 18 h, heure de Casablanca. Le PC doit être éveillé, connecté et Codex disponible. Ce lanceur démarre un processus en arrière-plan. Le verrou empêche deux exécutions de inventory_job.py. Ne pas lancer refresh.ps1 manuellement pendant ce traitement.
 
@@ -68,7 +151,10 @@ Le job recontrôle les fiches existantes âgées d’au moins 16 h puis parcourt
 
 Suivi dans `data/inventory_status.json` avec le nombre publié (active), le nombre contrôlé pendant ce lancement (checked), le lot en attente (pending) et la phase. Les horodatages sont en UTC. Les journaux se trouvent dans `data/job-*.log`. Seuls les liens des photos sont conservés.
 
-## Actualiser les annonces manuellement
+</details>
+
+<details>
+<summary>Actualisation manuelle, reprise depuis le journal et Docker</summary>
 
 Sur ce poste, exécuter depuis le dossier du projet dans PowerShell
 
@@ -92,6 +178,12 @@ Les prix affichés sont en DH. Les dates d’archives désignent la date de publ
 Le serveur relit le catalogue après publication. Pour republier le journal sans nouvelle collecte, utiliser `./refresh.ps1 --publish-only`. Hors de ce poste, installer requests avec les dépendances de démonstration et utiliser `python refresh_catalog.py` avec DATABASE_URL définie pour PostgreSQL, ou sans cette variable pour les fichiers locaux. La préparation du jeu historique suppose le fichier data/avito_voitures_30000.csv. La commande scripts/import_catalog.py concerne uniquement les archives.
 
 Pour Docker avec les artefacts locaux, utiliser `docker build -t auto-market .` puis `docker run --rm -p 127.0.0.1:8765:8765 auto-market` sur un port libre. Ce mode utilise le catalogue CSV.
+
+</details>
+
+## Tests
+
+La suite couvre le [catalogue](tests/test_inventory.py), les [photos](tests/test_photos.py), les [profils et liens](tests/test_buyers.py), le [modèle V3](tests/test_v3.py) et [l’application](tests/test_app.py). Après préparation de l’environnement, lancer `python -m unittest discover -s tests`.
 
 ## Profils et import Avito
 
