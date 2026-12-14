@@ -1,15 +1,18 @@
-from __future__ import annotations
+from functools import lru_cache
+
 
 from pathlib import Path
 
 import joblib
 import pandas as pd
 
-from auto_market_ai.config import MODEL_PATH
+from auto_market_ai.config import MODEL_PATH, CURRENT_YEAR
+from auto_market_ai.ml.v3 import confidence, enrich
 from auto_market_ai.data.schema import ML_FEATURES
 from auto_market_ai.preprocessing.cleaning import clean_dataset
 
 
+@lru_cache(maxsize=2)
 def load_model(model_path: Path = MODEL_PATH):
     if not model_path.exists():
         raise FileNotFoundError(f"Modele introuvable: {model_path}")
@@ -27,6 +30,11 @@ def apply_market_reference(features: pd.DataFrame, artifact: dict) -> pd.DataFra
     city_brand_ref = reference.get("city_brand_median_price", {})
 
     features = features.copy()
+    if "normalized_price" in reference:
+        import numpy as np
+        features["model_support"] = features.brand_model.map(reference["model_support"]).fillna(0)
+        features["age_adjusted_price"] = (features.brand_model.map(reference["normalized_price"])
+                                           * np.exp(-.085 * features.get("car_age", (CURRENT_YEAR - features.annee).clip(lower=0)))).fillna(global_median)
     features["brand_model_median_price"] = features["brand_model"].map(brand_model_ref).fillna(
         global_median
     )
@@ -48,10 +56,17 @@ def prepare_inference_frame(records: list[dict], artifact: dict | None = None) -
     raw = pd.DataFrame(records)
     raw["prix"] = 100_000
     clean = clean_dataset(raw)
-    features = clean.reindex(columns=ML_FEATURES)
-    if artifact:
-        features = apply_market_reference(features, artifact)
-    return features
+    if len(clean) != len(raw):
+        raise ValueError("Année ou kilométrage hors plage.")
+    return model_features(clean, artifact)
+
+
+def model_features(clean, artifact):
+    if not artifact:
+        return clean.reindex(columns=ML_FEATURES)
+    if artifact.get("version") == 3:
+        clean = enrich(clean)
+    return apply_market_reference(clean, artifact)[artifact["features"]]
 
 
 def predict_prices(records: list[dict], model_path: Path = MODEL_PATH) -> list[float]:
@@ -61,17 +76,20 @@ def predict_prices(records: list[dict], model_path: Path = MODEL_PATH) -> list[f
     return [float(value) for value in model.predict(features)]
 
 
-def predict_price_ranges(records: list[dict], model_path: Path = MODEL_PATH) -> list[dict[str, float]]:
+def predict_price_ranges(records: list[dict], model_path: Path = MODEL_PATH) -> list[dict]:
     artifact = load_model(model_path)
     model = artifact["model"] if isinstance(artifact, dict) and "model" in artifact else artifact
     features = prepare_inference_frame(records, artifact if isinstance(artifact, dict) else None)
     predictions = [float(value) for value in model.predict(features)]
+    if artifact.get("calibration"):
+        return [dict(estimated_price=round(p, 2), **confidence(r, artifact, p))
+                for r, p in zip(features.itertuples(), predictions)]
     residual_q10 = float(artifact.get("residual_q10", 0)) if isinstance(artifact, dict) else 0.0
     residual_q90 = float(artifact.get("residual_q90", 0)) if isinstance(artifact, dict) else 0.0
     ranges = []
     for prediction in predictions:
-        lower = max(0.0, prediction + residual_q10)
-        upper = max(lower, prediction + residual_q90)
+        lower = max(0.0, prediction + prediction * residual_q10)
+        upper = max(lower, prediction + prediction * residual_q90)
         ranges.append(
             {
                 "estimated_low": round(lower, 2),
@@ -80,3 +98,23 @@ def predict_price_ranges(records: list[dict], model_path: Path = MODEL_PATH) -> 
             }
         )
     return ranges
+
+
+def explain(record, features=None):
+    artifact = load_model()
+    x = prepare_inference_frame([record], artifact) if features is None else features
+    if artifact.get("version") == 3:
+        names, row = artifact["model"].contributions(x)
+    else:
+        pipeline = artifact["model"].regressor_
+        prep = pipeline["preprocessor"]
+        values = pipeline["model"].booster_.predict(prep.transform(x), pred_contrib=True)
+        names = prep.get_feature_names_out()
+        row = values.toarray()[0] if hasattr(values, "toarray") else values[0]
+    factors = {}
+    for name, value in zip(names, row[:-1]):
+        field = name.split("__", 1)[1]
+        key = next((k for k in sorted(artifact["features"], key=len, reverse=True)
+                    if field == k or field.startswith(k + "_")), field)
+        factors[key] = factors.get(key, 0.) + float(value)
+    return sorted(factors.items(), key=lambda item: abs(item[1]), reverse=True)[:5]
