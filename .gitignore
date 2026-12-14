@@ -36,3 +36,9 @@ frontend/out/
 *.njsproj
 *.sln
 *.sw?
+
+data/
+.pg*/
+models/*.joblib
+reports/*.log
+.pg-*
