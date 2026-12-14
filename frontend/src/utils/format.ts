@@ -14,8 +14,8 @@ export const capitalize = (value?: string | null) => {
 };
 
 export const dealLabel = (classification?: string) => {
-  if (classification === "good_deal") return "Bonne affaire";
-  if (classification === "overpriced") return "Surévaluée";
-  if (classification === "fair_price") return "Prix juste";
+  if (classification === "good_deal") return "Sous la fourchette";
+  if (classification === "overpriced") return "Au-dessus de la fourchette";
+  if (classification === "fair_price") return "Prix cohérent";
   return "Non analysée";
 };

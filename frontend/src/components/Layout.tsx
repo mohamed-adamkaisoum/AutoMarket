@@ -3,9 +3,9 @@ import { BarChart3, Car, Gauge, Search } from "lucide-react";
 
 const nav = [
   { to: "/", label: "Accueil", icon: Car, end: true },
-  { to: "/recherche", label: "Trouver une voiture", icon: Search },
-  { to: "/analyse", label: "Analyser une annonce", icon: Gauge },
-  { to: "/marche", label: "Signaux marché", icon: BarChart3 },
+  { to: "/recherche", label: "Recherche", icon: Search },
+  { to: "/analyse", label: "Estimation", icon: Gauge },
+  { to: "/marche", label: "Marché", icon: BarChart3 },
 ];
 
 export function Layout() {
@@ -14,13 +14,8 @@ export function Layout() {
       <header className="header">
         <div className="header-inner">
           <NavLink to="/" className="logo">
-            <span className="logo-icon">
-              <Car size={22} />
-            </span>
-            <div>
-              <strong>Auto Market</strong>
-              <span>Marché occasion Maroc</span>
-            </div>
+            <svg width="43" height="36" viewBox="0 0 48 36" aria-hidden="true"><path fill="#dc4924" d="M0 32 18 4h10L10 32zm15 0L31 7l17 25H37l-6-10-6 10z"/></svg>
+            <strong>AutoMarket</strong>
           </NavLink>
           <nav className="header-nav">
             {nav.map(({ to, label, icon: Icon, end }) => (
@@ -29,14 +24,14 @@ export function Layout() {
                 {label}
               </NavLink>
             ))}
-          </nav>
+          </nav><span className="country"><i/> Maroc · MAD</span>
         </div>
       </header>
       <main className="main">
         <Outlet />
       </main>
       <footer className="footer">
-        <p>Données Avito Maroc · Estimation ML · Usage informatif uniquement</p>
+        <p>Avito Maroc · Annonces vérifiées sous 48 h · Prix affichés, disponibilité à vérifier</p>
       </footer>
     </div>
   );

@@ -1,4 +1,5 @@
 export type CarInput = {
+  titre?:string;
   marque: string;
   modele: string;
   annee: number;
@@ -22,6 +23,8 @@ export type Prediction = {
 };
 
 export type DealAnalysis = {
+  confidence?:string; support?:number; calibration_size?:number; group_accuracy?:number;
+  factors:[string,number][]; estimated_low:number; estimated_high:number;
   classification: "good_deal" | "fair_price" | "overpriced";
   predicted_price: number;
   listed_price: number;
@@ -29,7 +32,15 @@ export type DealAnalysis = {
   percentage_difference: number;
 };
 
+export type Benchmarks = {
+  litres?:number; version?:string; technical?:string;
+  breakdowns?:number; series?:string; source?:string;
+  service?:number; service_url?:string;
+};
 export type Listing = {
+  benchmarks?:Benchmarks; profile_reason?:string;
+  confidence?:string; checked_at:string; price_history:{price:number;at:string;source:string}[];
+  list_id:number; estimate:number; reason:string; comparables:number; date_publication:string;
   id?: string | number | null;
   titre?: string | null;
   marque?: string | null;
@@ -52,6 +63,7 @@ export type Listing = {
 };
 
 export type SearchFilters = {
+  profile?:string; priority?:string; recent?:boolean;
   budget: number;
   marque?: string;
   modele?: string;
@@ -86,9 +98,12 @@ export type MarketSignals = {
   top_brands: { marque: string; count: number; median_price: number }[];
 };
 
+type Evaluation = {rows:number; mae:number; median_ape:number; within_10:number};
 export type ModelMetrics = {
+  recent?:{first:string;last:string;v2:Evaluation;v3:Evaluation;coverage:number;premium:{v2:Evaluation;v3:Evaluation}};
   best_model: string;
   best_metrics: {
+    median_ape:number; coverage:number; test_rows:number; within_10:number;
     mae: number;
     rmse: number;
     r2: number;

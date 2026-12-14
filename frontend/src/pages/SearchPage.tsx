@@ -1,10 +1,19 @@
-import { Loader2, Search, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, Loader2, Search, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getJson, postJson } from "../api/client";
 import { ListingCard } from "../components/ListingCard";
 import type { Facets, Listing, SearchFilters } from "../types";
 
+const profiles = [
+  ["all","Tous","Le classement suit la priorité choisie dans vos filtres."],
+  ["first","Première voiture","Prix accessible, format citadin et aides à la conduite."],
+  ["family","Famille","Cinq portes, airbags, ABS et climatisation. Vérifiez les places et le coffre."],
+  ["economy","Économie","Prix d’achat, kilométrage et année. Calculez les frais réels dans chaque fiche."],
+  ["work","Professionnel","Kilométrage, année, Bluetooth et navigation."],
+  ["city","Ville","Format citadin, aide au stationnement et boîte automatique."],
+  ["distance","Longs trajets","Kilométrage, climatisation, GPS, ABS et Bluetooth."],
+];
 const defaultFilters: SearchFilters = {
   budget: 250000,
   boite_vitesses: "",
@@ -23,6 +32,8 @@ const cleanListingValue = (value?: string | number | null) => {
 };
 
 export function SearchPage() {
+  const [showFilters, toggle] = useState(false);
+  const [chosen, choose] = useState<Listing[]>([]);
   const navigate = useNavigate();
   const [facets, setFacets] = useState<Facets | null>(null);
   const [filters, setFilters] = useState<SearchFilters>(defaultFilters);
@@ -37,7 +48,9 @@ export function SearchPage() {
       .then((data) => {
         setFacets(data);
         if (data.price?.median) {
-          setFilters((current) => ({ ...current, budget: Math.round(data.price.median) }));
+          const initial = {...defaultFilters, budget:Math.round(data.price.median)};
+          setFilters(initial);
+          void search(initial);
         }
       })
       .catch(() => setFacets(null));
@@ -51,13 +64,13 @@ export function SearchPage() {
     }));
   };
 
-  const search = async () => {
+  const search = async (filters: SearchFilters) => {
     setLoading(true);
     setError("");
     setMessage("");
     try {
       const payload: SearchFilters = {
-        budget: filters.budget,
+        profile:filters.profile, recent:filters.recent, priority:filters.priority, budget: filters.budget,
         top_n: filters.top_n ?? 24,
       };
       if (filters.boite_vitesses) payload.boite_vitesses = filters.boite_vitesses;
@@ -86,14 +99,15 @@ export function SearchPage() {
   const analyzeListing = (listing: Listing) => {
     navigate("/analyse", {
       state: {
-        autoAnalyze: true,
+        autoAnalyze: true, benchmarks:listing.benchmarks, listId:listing.list_id, profile:filters.profile,
         car: {
+          titre: cleanListingValue(listing.titre),
           marque: cleanListingValue(listing.marque),
           modele: cleanListingValue(listing.modele),
           annee: Number(listing.annee ?? new Date().getFullYear()),
           kilometrage: Number(listing.kilometrage ?? 0),
-          carburant: cleanListingValue(listing.carburant) || "diesel",
-          boite_vitesses: cleanListingValue(listing.boite_vitesses) || "manuelle",
+          carburant: cleanListingValue(listing.carburant),
+          boite_vitesses: cleanListingValue(listing.boite_vitesses),
           puissance_fiscale: listing.puissance_fiscale != null ? String(listing.puissance_fiscale) : "",
           etat: cleanListingValue(listing.etat),
           ville: cleanListingValue(listing.ville),
@@ -109,22 +123,24 @@ export function SearchPage() {
 
   return (
     <div className="page">
-      <header className="page-header">
-        <div>
-          <p className="eyebrow">Acheteurs</p>
-          <h1>Trouver une voiture selon votre budget</h1>
-          <p className="page-lead">
-            Vous ne savez pas quoi acheter ? Définissez votre budget et vos préférences — nous
-            parcourons le catalogue Avito nettoyé pour vous proposer les meilleures options.
-          </p>
-        </div>
+      <header className="finder">
+        <div><p className="eyebrow">Occasion · Maroc</p>
+        <h1>Trouvez votre <em>voiture.</em></h1>
+        <p className="page-lead">{facets ? (facets.total_listings ? `${facets.total_listings} annonces vérifiées sur Avito ces dernières 48 h.` : "Aucune annonce récemment vérifiée.") : "Vérification du catalogue…"}</p></div>
+        <div className="panorama" aria-hidden />
       </header>
-
+      <section className="profiles" aria-label="Profil de conduite">
+        <div>{profiles.map(([id,label])=><button type="button" key={id} disabled={loading || !facets}
+          aria-pressed={(filters.profile ?? "all")===id}
+          onClick={()=>{const next={...filters,profile:id};setFilters(next);void search(next)}}>{label}</button>)}</div>
+        <p>{profiles.find(([id])=>id===(filters.profile ?? "all"))?.[2]} {filters.profile && filters.profile!=="all" && "Profil 45 % · Priorité et critères de base 55 %."}</p>
+      </section>
+      <button className="filter-toggle" aria-expanded={showFilters} onClick={()=>toggle(!showFilters)}><SlidersHorizontal size={17}/> Filtres et budget <ChevronDown size={17}/></button>
       <div className="search-layout">
-        <aside className="filter-panel">
+        <aside className={showFilters?"filter-panel expanded":"filter-panel"}>
           <div className="filter-panel-head">
             <SlidersHorizontal size={18} />
-            <h2>Filtres</h2>
+            <h2>Filtres</h2><button className="reset" onClick={()=>{setFilters(defaultFilters);void search(defaultFilters)}}>Réinitialiser</button>
           </div>
 
           <label className="field">
@@ -232,7 +248,15 @@ export function SearchPage() {
             />
           </label>
 
-          <button className="btn btn-primary btn-full" type="button" onClick={search} disabled={loading}>
+          <label><input type="checkbox" checked={!!filters.recent} onChange={e=>setFilters({...filters,recent:e.target.checked})}/> Publiées ces 7 derniers jours</label>
+          <label className="field">Priorité
+            <select value={filters.priority ?? "value"} onChange={e=>update("priority",e.target.value)}>
+              <option value="value">Prix sous la référence</option>
+              <option value="recent">Année récente</option>
+              <option value="km">Faible kilométrage</option>
+            </select>
+          </label>
+          <button className="btn btn-primary btn-full" type="button" onClick={()=>{void search(filters);toggle(false)}} disabled={loading}>
             {loading ? <Loader2 className="spin" size={18} /> : <Search size={18} />}
             Rechercher
           </button>
@@ -240,16 +264,19 @@ export function SearchPage() {
         </aside>
 
         <section className="results-panel">
+          {chosen.length>0 && <section className="card compare"><h2>Comparateur · {chosen.length}/3</h2>
+          <table><thead><tr><th>Véhicule</th><th>Année</th><th>Km</th><th>Prix (DH)</th><th>Estimation</th><th /></tr></thead>
+          <tbody>{chosen.map(c=><tr key={c.url}><td>{c.marque} {c.modele}</td><td>{c.annee}</td><td>{c.kilometrage}</td><td>{c.prix}</td><td>{c.estimate}</td><td><button onClick={()=>choose(chosen.filter(x=>x.url!==c.url))}>Retirer</button></td></tr>)}</tbody></table></section>}
           <div className="results-head">
             <h2>
               {searched
-                ? `${results.length} véhicule${results.length > 1 ? "s" : ""} trouvé${results.length > 1 ? "s" : ""}`
+                ? `${results.length} annonce${results.length > 1 ? "s" : ""}`
                 : "Résultats"}
             </h2>
-            {searched && <span className="muted">Triés par pertinence et rapport qualité-prix</span>}
+            {searched && <span className="muted">Score de compatibilité sur 100</span>}
           </div>
 
-          {!searched && (
+          {!searched && !loading && (
             <div className="empty-panel">
               <Search size={32} />
               <p>Renseignez vos critères et lancez la recherche pour voir les annonces correspondantes.</p>
@@ -262,9 +289,12 @@ export function SearchPage() {
             </div>
           )}
 
+          {loading && <Loader2 className="spin"/>}
           <div className="listing-grid">
             {results.map((listing, index) => (
-              <ListingCard key={`${listing.url}-${index}`} listing={listing} onAnalyze={analyzeListing} />
+              <div key={listing.url ?? index}><ListingCard listing={listing} onAnalyze={analyzeListing} />
+              <button className="pick" disabled={chosen.length>=3 || chosen.some(c=>c.url===listing.url)} onClick={()=>choose([...chosen,listing])}>
+              {chosen.some(c=>c.url===listing.url)?"Sélectionné":"+ Comparer"}</button></div>
             ))}
           </div>
         </section>
