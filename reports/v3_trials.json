@@ -1,0 +1,239 @@
+{
+  "lightgbm": {
+    "mae": 30828.84142263061,
+    "params": {
+      "depth": 7,
+      "trees": 420,
+      "lr": 0.10685025182645488,
+      "penalty": 1.266559561018256,
+      "robust": true,
+      "leaves": 54,
+      "min_child": 18
+    },
+    "trials": [
+      {
+        "mae": 31049.82058801698,
+        "params": {
+          "depth": 7,
+          "trees": 720,
+          "lr": 0.08625170049807501,
+          "penalty": 2.6292183092620927,
+          "robust": true,
+          "leaves": 22,
+          "min_child": 27
+        }
+      },
+      {
+        "mae": 31011.307995512303,
+        "params": {
+          "depth": 8,
+          "trees": 620,
+          "lr": 0.03589906017092159,
+          "penalty": 7.3596614801167854,
+          "robust": true,
+          "leaves": 27,
+          "min_child": 10
+        }
+      },
+      {
+        "mae": 30927.056757694605,
+        "params": {
+          "depth": 7,
+          "trees": 520,
+          "lr": 0.05959468468014048,
+          "penalty": 1.1211012365328634,
+          "robust": true,
+          "leaves": 31,
+          "min_child": 15
+        }
+      },
+      {
+        "mae": 30828.84142263061,
+        "params": {
+          "depth": 7,
+          "trees": 420,
+          "lr": 0.10685025182645488,
+          "penalty": 1.266559561018256,
+          "robust": true,
+          "leaves": 54,
+          "min_child": 18
+        }
+      },
+      {
+        "mae": 30915.805543047685,
+        "params": {
+          "depth": 9,
+          "trees": 420,
+          "lr": 0.08951398909530513,
+          "penalty": 1.5259423431540609,
+          "robust": true,
+          "leaves": 55,
+          "min_child": 19
+        }
+      },
+      {
+        "mae": 30869.905296690118,
+        "params": {
+          "depth": 6,
+          "trees": 620,
+          "lr": 0.11377429403807135,
+          "penalty": 4.683800338003609,
+          "robust": true,
+          "leaves": 59,
+          "min_child": 28
+        }
+      }
+    ]
+  },
+  "xgboost": {
+    "mae": 30276.62277199074,
+    "params": {
+      "depth": 6,
+      "trees": 620,
+      "lr": 0.11314507011908918,
+      "penalty": 0.6636286355240568,
+      "robust": true,
+      "min_child": 7
+    },
+    "trials": [
+      {
+        "mae": 30851.99393536603,
+        "params": {
+          "depth": 7,
+          "trees": 720,
+          "lr": 0.08625170049807501,
+          "penalty": 2.6292183092620927,
+          "robust": true,
+          "min_child": 1
+        }
+      },
+      {
+        "mae": 30543.30997088397,
+        "params": {
+          "depth": 9,
+          "trees": 620,
+          "lr": 0.08374656995601545,
+          "penalty": 0.5293661964364217,
+          "robust": true,
+          "min_child": 3
+        }
+      },
+      {
+        "mae": 31543.596706814234,
+        "params": {
+          "depth": 6,
+          "trees": 320,
+          "lr": 0.050918087737604194,
+          "penalty": 2.142099844547283,
+          "robust": true,
+          "min_child": 7
+        }
+      },
+      {
+        "mae": 30717.498537868923,
+        "params": {
+          "depth": 9,
+          "trees": 720,
+          "lr": 0.07341357761561605,
+          "penalty": 0.91382917012862,
+          "robust": true,
+          "min_child": 2
+        }
+      },
+      {
+        "mae": 30773.665990306712,
+        "params": {
+          "depth": 8,
+          "trees": 520,
+          "lr": 0.11133476644343845,
+          "penalty": 3.182515940369575,
+          "robust": true,
+          "min_child": 9
+        }
+      },
+      {
+        "mae": 30276.62277199074,
+        "params": {
+          "depth": 6,
+          "trees": 620,
+          "lr": 0.11314507011908918,
+          "penalty": 0.6636286355240568,
+          "robust": true,
+          "min_child": 7
+        }
+      }
+    ]
+  },
+  "catboost": {
+    "mae": 30478.75843205861,
+    "params": {
+      "depth": 7,
+      "trees": 720,
+      "lr": 0.08625170049807501,
+      "penalty": 2.6292183092620927,
+      "robust": true
+    },
+    "trials": [
+      {
+        "mae": 30478.75843205861,
+        "params": {
+          "depth": 7,
+          "trees": 720,
+          "lr": 0.08625170049807501,
+          "penalty": 2.6292183092620927,
+          "robust": true
+        }
+      },
+      {
+        "mae": 32525.796023518917,
+        "params": {
+          "depth": 6,
+          "trees": 720,
+          "lr": 0.07340617975610789,
+          "penalty": 3.5610194390854946,
+          "robust": false
+        }
+      },
+      {
+        "mae": 32495.535791375703,
+        "params": {
+          "depth": 9,
+          "trees": 420,
+          "lr": 0.04378899569319068,
+          "penalty": 0.83140195149031,
+          "robust": false
+        }
+      },
+      {
+        "mae": 30642.721231349413,
+        "params": {
+          "depth": 7,
+          "trees": 520,
+          "lr": 0.10547225864503584,
+          "penalty": 6.499669748791287,
+          "robust": true
+        }
+      },
+      {
+        "mae": 31163.830399587358,
+        "params": {
+          "depth": 8,
+          "trees": 520,
+          "lr": 0.0808101904632575,
+          "penalty": 0.8198211310110823,
+          "robust": true
+        }
+      },
+      {
+        "mae": 30611.704147151642,
+        "params": {
+          "depth": 9,
+          "trees": 720,
+          "lr": 0.06042936797111056,
+          "penalty": 3.874976962800338,
+          "robust": true
+        }
+      }
+    ]
+  }
+}
